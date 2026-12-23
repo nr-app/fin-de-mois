@@ -132,3 +132,9 @@ fieldset { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; }
 .coche { display: flex; gap: 12px; align-items: flex-start; margin-top: 16px; font-weight: 600; cursor: pointer; }
 .coche input { width: 26px; height: 26px; margin: 0; flex: none; accent-color: var(--accent); }
 .coche .doux { display: block; font-weight: 400; }
+.op { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--trait); }
+.op > input { width: 26px; height: 26px; margin: 0; flex: none; accent-color: var(--accent); }
+.op .txt { flex: 1; min-width: 0; } .op .txt strong { display: block; font-weight: 600; overflow-wrap: anywhere; line-height: 1.25; } .op .txt span { display: block; }
+.op .fin { display: grid; justify-items: end; gap: 4px; } .op .fin b { white-space: nowrap; } .op .fin .plus { color: var(--accent); }
+.op select { font-size: 16px; min-height: 40px; width: 116px; border: 1.5px solid var(--trait); border-radius: 10px; background: var(--carte); padding: 4px 8px; }
+.op:has(> input:not(:checked)) .txt, .op:has(> input:not(:checked)) .fin { opacity: .62; }

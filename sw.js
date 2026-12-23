@@ -1,6 +1,6 @@
 /* Mode hors ligne : tout est servi depuis le téléphone, la nouvelle version se prépare en arrière-plan. */
 var CACHE = "fin-de-mois";
-var FICHIERS = ["index.html", "style.css", "calculs.js", "icones.js", "firebase-config.js", "nuage.js", "app.js", "manifest.json", "police.woff2", "icone-180.png", "icone-192.png", "icone-512.png"];
+var FICHIERS = ["index.html", "style.css", "calculs.js", "releve.js", "icones.js", "firebase-config.js", "nuage.js", "app.js", "manifest.json", "police.woff2", "icone-180.png", "icone-192.png", "icone-512.png"];
 
 /* Tout ou rien, pour ne jamais mélanger deux versions. Répond true si quelque chose a changé. */
 async function telecharger() {
