@@ -1,10 +1,20 @@
-# Fin de mois
-Appli personnelle de dépenses, à installer sur l'écran d'accueil.
+# Demi-Mot
 
-- Adresse : `https://nr-app.github.io/fin-de-mois/`
-- Mise en ligne : Settings > Pages > Branch `main`, dossier `/ (root)`.
-- Connexion Google : remplir les 6 valeurs de `firebase-config.js`. Ces valeurs sont publiques par nature ; ce sont les règles Firestore qui protègent les données.
-- Aucune dépense n'est enregistrée dans ce dépôt.
-- Modifier l'appli : remplacer les fichiers ici. Elle propose « Recharger » à l'ouverture suivante.
+Deux jeux de soirée sur un seul téléphone :
+- **Undercover**, de 3 à 12 joueurs ;
+- **Mot de passe**, à 2, 4, 6 ou 8 joueurs, en duo.
 
-Police Bricolage Grotesque (licence OFL), icônes Lucide (licence ISC).
+## Mettre en ligne
+1. Dans l'organisation GitHub `nr-app`, créer un dépôt public nommé `demi-mot`.
+2. « uploading an existing file » : déposer tous les fichiers (pas le zip), puis « Commit changes ».
+3. Settings > Pages > Branch : `main` et `/ (root)`, puis Save.
+4. Le jeu est sur `https://nr-app.github.io/demi-mot/`.
+
+## Modifier le jeu
+- Les mots sont dans `mots.js`, une paire par ligne : `mot A | mot B`. La liste `SIMPLES`, plus bas, ajoute des mots pour Mot de passe.
+- Après une modification, ouvrir l'appli une fois avec internet, la fermer complètement, puis la rouvrir.
+
+## Stats et connexion Google
+- Remplir `firebase-config.js` avec les valeurs du projet Firebase de Demi-Mot. Sans cela, le jeu marche sans stats.
+- Publier les règles Firestore dans la console Firebase.
+- La page de l'organisateur est `stats.html`.
