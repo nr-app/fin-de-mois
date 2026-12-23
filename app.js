@@ -2,7 +2,7 @@
   "use strict";
   var C = window.Calculs;
   var CATS = {
-    courses: ["Courses", "#2f7d4f"], restos: ["Restos", "#c2571a"], logement: ["Logement", "#24589c"], voiture: ["Voiture", "#4a5568"],
+    courses: ["Courses", "#2f7d4f"], restos: ["Restos", "#c2571a"], logement: ["Logement", "#24589c"], voiture: ["Voiture", "#4a5568"], gasoil: ["Gasoil", "#8c5a00"],
     transport: ["Transport", "#0f7a8a"], abos: ["Abos", "#7a3fa8"], loisirs: ["Loisirs", "#b8336a"], sport: ["Sport", "#8a6a00"],
     shopping: ["Shopping", "#a0439a"], sante: ["Santé", "#c0392b"], cadeaux: ["Cadeaux", "#93451f"], autre: ["Autre", "#64707f"]
   };
@@ -25,9 +25,12 @@
     return e === 0 ? "Aujourd'hui" : e === -1 ? "Hier" : e === 1 ? "Demain" : maj1(dateFr(d, { weekday: "long", day: "numeric", month: "long" }));
   }
   function id() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  function regl() { return Object.assign({ s: 1, b: {} }, data.reglages.g); }
-  function per(n) { return C.periode(C.aujourdhui(), regl().s, n); }
+  function regl() { return Object.assign({ s: 1, b: {}, res: {} }, data.reglages.g); }
+  function reserves() { var r = regl(), o = {}; Object.keys(r.res).forEach(function (k) { if (r.res[k] && r.b[k]) o[k] = r.b[k]; }); return o; }
+  function derniere() { var p = C.paies(data); return p[p.length - 1] || null; }
+  function per(n) { return C.periodePaie(data, C.aujourdhui(), n) || C.periode(C.aujourdhui(), regl().s, n); }
   function nomPeriode(p, bref) {
+    if (derniere()) return maj1(dateFr(C.plus(p.debut, Math.floor(C.ecart(p.debut, p.fin) / 2)), bref ? { month: "short" } : { month: "long", year: "numeric" }));
     if (regl().s === 1) return maj1(dateFr(p.debut, bref ? { month: "short" } : { month: "long", year: "numeric" }));
     return bref ? court(p.debut) : court(p.debut) + " – " + court(p.fin);
   }
@@ -84,7 +87,7 @@
       app.innerHTML = '<div class="accueil" data-etat="vide"><h1>Fin<br>de mois</h1><p role="status">' + h(derniereErreur || "Je récupère tes données…") + "</p>" + (derniereErreur ? '<button class="btn" data-a="sortir">Se déconnecter</button>' : "") + "</div>";
       return;
     }
-    var p = per(decalage), b = C.bilan(data, p, C.aujourdhui());
+    var p = per(decalage), b = C.bilan(data, p, C.aujourdhui(), reserves());
     var etat = !b.revenus ? "vide" : b.reste < 0 ? "rouge" : b.enCours && b.parJour < 1000 ? "serre" : "bien";
     var hautEl = document.querySelector(".haut"), y = window.scrollY;
     app.dataset.etat = etat;
@@ -105,10 +108,11 @@
     var t, montant, suite;
     if (!b.revenus) {
       t = "Dépenses du mois"; montant = b.depenses;
-      suite = "Ajoute ton salaire pour voir ce qu'il te reste.";
+      suite = "Ajoute ta paie pour voir ce qu'il te reste.";
     } else {
       t = b.enCours ? "Il te reste" : decalage < 0 ? (b.reste < 0 ? "Fini à découvert de" : "Il t'est resté") : "Il te restera"; montant = b.reste;
       if (b.enCours && b.reste < 0) { t = "Tu dépasses de"; montant = -b.reste; suite = "Tout compris, jusqu'au " + dateFr(p.fin, { day: "numeric", month: "long" }) + "."; }
+      else if (b.enCours && derniere()) suite = b.joursRestants === 1 ? "Ta paie doit arriver." : "Soit " + rond(b.parJour) + " par jour, paie dans " + b.joursRestants + " jours.";
       else if (b.enCours) suite = b.joursRestants === 1 ? "Dernier jour avant le mois suivant." : "Soit " + rond(b.parJour) + " par jour pendant " + b.joursRestants + " jours.";
       else { suite = decalage < 0 ? "Mois terminé le " + dateFr(p.fin, { day: "numeric", month: "long" }) + "." : "D'après ce qui est déjà prévu."; if (b.reste < 0) montant = -b.reste; if (decalage > 0 && b.reste < 0) t = "Il te manquera"; }
     }
@@ -135,7 +139,7 @@
     return '<span class="past" style="--c:' + (t === "r" ? "#0a5c48" : t === "e" ? "#1f6f8b" : CATS[k][1]) + '">' + ic(t === "r" ? "revenu" : t === "e" ? "epargne" : k) + "</span>";
   }
   function ligne(l, sous) {
-    var futur = l.d > C.aujourdhui(), s = sous || [l.t === "d" && l.n ? (CATS[l.c] || CATS.autre)[0] : "", l.rec ? (data.recs[l.rec].f === "a" ? "chaque année" : "chaque mois") : ""].filter(Boolean).join(", ");
+    var futur = l.d > C.aujourdhui(), s = sous || [l.t === "d" && l.n ? (CATS[l.c] || CATS.autre)[0] : "", l.rec ? (data.recs[l.rec].f === "a" ? "chaque année" : "chaque mois") : l.p ? "nouveau mois" : ""].filter(Boolean).join(", ");
     var m = l.t === "r" ? "+ " + eur(l.m) : l.t === "e" && l.m < 0 ? "+ " + eur(-l.m) : eur(l.m);
     return '<button class="ligne' + (futur ? " futur" : "") + '" data-a="modif" data-col="' + (l.rec ? "recs" : "ops") + '" data-id="' + h(l.rec || l.id) + '">' + pastille(l.t, l.c) +
       '<span class="txt"><strong>' + h(nomLigne(l)) + "</strong>" + (s ? '<span class="doux">' + h(maj1(s)) + "</span>" : "") + '</span><span class="mt' + (m[0] === "+" ? " plus" : "") + '">' + m + "</span></button>";
@@ -150,7 +154,13 @@
     var o = "";
     if (local) o += '<div class="info">Tes données sont gardées sur ce téléphone seulement.<br><button class="lien" data-a="reglages">Les sauvegarder avec Google</button></div>';
     o += '<div class="trois"><div><span>Revenus</span><strong>' + eur(b.revenus) + "</strong></div><div><span>Dépenses</span><strong>" + eur(b.depenses) + "</strong></div><div><span>De côté</span><strong>" + eur(b.epargne) + "</strong></div></div>";
-    if (!b.lignes.length) return o + '<div class="vide"><h2>Rien sur ce mois</h2><p>Commence par ton salaire et ton loyer en « chaque mois » : ils reviendront tout seuls. Ensuite, ajoute tes dépenses au fil des jours.</p><button class="btn" data-a="ajout" data-t="r" data-f="m">Ajouter mon salaire</button><button class="btn second" data-a="ajout">Ajouter une dépense</button></div>';
+    var der = derniere();
+    if (der && !decalage && C.ecart(auj, der.p) <= 5) o += '<div class="info">Paie prévue vers le ' + h(court(der.p)) + '.<br><button class="lien" data-a="paie">J\'ai reçu ma paie</button></div>';
+    if (!b.lignes.length) return o + '<div class="vide"><h2>Rien sur ce mois</h2><p>Commence par ta dernière paie : ton mois ira d\'une paie à l\'autre. Ajoute ensuite ce que tu paies tous les mois, puis tes dépenses au fil des jours.</p><button class="btn" data-a="paie">Ajouter ma paie</button><button class="btn second" data-a="ajout">Ajouter une dépense</button></div>';
+    var rs = Object.keys(b.reserves);
+    if (rs.length) o += "<section><h2>Gardé pour</h2>" + rs.map(function (k) {
+      return '<button class="ligne futur" data-a="cat" data-id="' + k + '">' + pastille("d", k) + '<span class="txt"><strong>' + CATS[k][0] + '</strong><span class="doux">Déjà retiré du reste</span></span><span class="mt">' + eur(b.reserves[k]) + "</span></button>";
+    }).join("") + "</section>";
     if (av.length) {
       var dt = [b.depAVenir ? eur(b.depAVenir) + " à payer" : "", b.revAVenir ? eur(b.revAVenir) + " à recevoir" : ""].filter(Boolean).join(", ");
       o += '<section><div class="tete"><h2>À venir</h2><span class="doux">' + dt + "</span></div>" + parJour(av) + '<p class="doux" style="padding-top:8px">Déjà compté dans le reste.</p></section>';
@@ -185,7 +195,7 @@
     function bloc(t, nom) {
       var x = l.filter(function (y) { return y.r.t === t; });
       return x.length ? "<section><h2>" + nom + "</h2>" + x.map(function (y) {
-        return ligne({ rec: y.i, t: t, m: y.r.m, c: y.r.c, n: y.r.n, d: auj }, (y.r.f === "a" ? "Chaque année, le " + dateFr(y.d, { day: "numeric", month: "long" }) : "Chaque mois, prochain le " + court(y.d)));
+        return ligne({ rec: y.i, t: t, m: y.r.m, c: y.r.c, n: y.r.n, d: auj }, (y.r.f === "a" ? "Chaque année, le " + dateFr(y.d, { day: "numeric", month: "long" }) : derniere() ? "Une fois par paie, vers le " + y.r.j : "Chaque mois, prochain le " + court(y.d)));
       }).join("") + "</section>" : "";
     }
     var o = bloc("d", "Prélèvements") + bloc("r", "Revenus réguliers") + bloc("e", "Épargne automatique");
@@ -231,6 +241,7 @@
       }).join("") + "</div></fieldset>" +
       '<div data-si="e">' + (objs.length ? '<label class="champ"><span>Objectif</span><select name="o">' + objs.map(function (k) { return '<option value="' + h(k) + '"' + (x.c === k ? " selected" : "") + ">" + h(data.objs[k].n) + "</option>"; }).join("") + '</select></label><div class="champ">' + choix("sens", [["1", "Mettre de côté"], ["-1", "Reprendre"]], x.m < 0 ? "-1" : "1") + "</div>"
         : '<p class="info">Il te faut d\'abord un objectif.<br><button type="button" class="lien" data-a="objectif">Créer un objectif</button></p>') + "</div>" +
+      (i ? "" : '<div data-si="r"><p class="info">Ta paie démarre un nouveau mois.<br><button type="button" class="lien" data-a="paie">C\'est ma paie</button></p></div>') +
       champ("Nom (facultatif)", 'name="n" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + h(x.n) + '"') +
       (i ? "" : '<fieldset><legend class="legende">Ça revient ?</legend>' + choix("f", [["", "Une seule fois"], ["m", "Chaque mois"], ["a", "Chaque année"]], x.f || "") + "</fieldset>") +
       champ('<span id="nom-date">' + (rep && i ? "Prochaine date" : "Date") + "</span>", 'type="date" name="d" required value="' + d + '"') +
@@ -238,6 +249,27 @@
       '<p class="erreur" role="alert"></p><button class="btn">' + (i ? "Enregistrer" : "Ajouter") + "</button>" +
       (i ? '<button type="button" class="btn danger" data-a="' + (passe ? "arreter" : "supprimer") + '">' + (passe ? "Arrêter à partir de maintenant" : "Supprimer") + "</button>" + (passe ? '<button type="button" class="btn danger" data-a="supprimer">Supprimer, passé compris</button>' : "") : ""));
     montrer(); if (!i) feuille.querySelector("[name=m]").focus();
+  }
+  function feuillePaie(i) {
+    var x = i ? data.ops[i] : { m: 0, d: C.aujourdhui(), p: "" };
+    form = { type: "paie", id: i };
+    ouvrir(i ? "Modifier ma paie" : "Ma paie",
+      '<label class="montant"><input name="m" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Montant net en euros" value="' + (x.m ? saisie(x.m) : "") + '"><span>€</span></label>' +
+      '<p class="doux" style="text-align:center">Le net versé sur ton compte</p>' +
+      champ("Reçue le", 'type="date" name="d" required value="' + x.d + '"') + champ("Prochaine paie vers le", 'type="date" name="p" required value="' + (x.p || C.plusMois(x.d, 1)) + '"') +
+      '<p class="doux" style="margin-top:6px">Ton mois dure jusqu\'à la prochaine paie. Si elle arrive plus tôt ou plus tard, il s\'ajuste quand tu l\'ajoutes.</p>' +
+      '<p class="erreur" role="alert"></p><button class="btn">' + (i ? "Enregistrer" : "Démarrer le mois") + "</button>" + (i ? '<button type="button" class="btn danger" data-a="supprimer">Supprimer</button>' : ""));
+    if (i) form.col = "ops";
+    if (!i) feuille.querySelector("[name=m]").focus();
+  }
+  function validerPaie() {
+    var m = C.lireMontant(val("m")), d = val("d"), p = val("p"), re = /^20\d\d-\d\d-\d\d$/, i = form.id;
+    if (!m) return rate("Écris le montant, par exemple 1500.");
+    if (!re.test(d) || !re.test(p)) return rate("Choisis les deux dates.");
+    if (d > C.aujourdhui()) return rate("Ajoute ta paie une fois qu'elle est arrivée.");
+    if (p <= d || C.ecart(d, p) > 70) return rate("La prochaine paie doit tomber dans les deux mois qui suivent.");
+    if (Object.keys(data.ops).some(function (k) { return k !== i && data.ops[k].p && data.ops[k].d === d; })) return rate("Tu as déjà une paie à cette date.");
+    ecrire("ops", i || id(), { t: "r", m: m, c: "", n: "Paie", d: d, p: p }); decalage = 0; page = "mois"; fermer(); dessiner(); dire(i ? "Enregistré." : "Nouveau mois démarré.");
   }
   function montrer() {
     var t = val("t"); feuille.querySelectorAll("[data-si]").forEach(function (e) { e.hidden = e.dataset.si !== t; });
@@ -259,7 +291,7 @@
     else {
       x.f = f; x.fin = null;
       if (form.id) {
-        var r = C.modifier(data.recs[form.id], x, d, C.aujourdhui(), val("p") === "1");
+        var r = C.modifier(data.recs[form.id], x, d, C.aujourdhui(), val("p") === "1", form.id);
         ecrire("recs", form.id, r.garde); if (r.ajoute) ecrire("recs", id(), r.ajoute);
       } else { var j = d.split("-").map(Number); x.j = j[2]; x.mo = j[1]; x.debut = d; ecrire("recs", id(), x); }
     }
@@ -293,12 +325,13 @@
   function feuilleCat(k) {
     var l = C.bilan(data, per(decalage), C.aujourdhui()).lignes.filter(function (x) { return x.t === "d" && x.c === k; }), lim = regl().b[k];
     form = { type: "cat", id: k };
-    ouvrir(CATS[k][0], champ("Budget par mois (vide = pas de limite)", 'name="m" inputmode="decimal" autocomplete="off" placeholder="200" value="' + (lim ? saisie(lim) : "") + '"') + '<p class="erreur" role="alert"></p><button class="btn">Enregistrer le budget</button>' + (l.length ? "<section>" + "<h2>" + h(nomPeriode(per(decalage))) + "</h2>" + parJour(l).replace(/<button /g, '<button type="button" ') + "</section>" : ""));
+    ouvrir(CATS[k][0], champ("Budget par mois (vide = pas de limite)", 'name="m" inputmode="decimal" autocomplete="off" placeholder="200" value="' + (lim ? saisie(lim) : "") + '"') + '<label class="coche"><input type="checkbox" name="res"' + (regl().res[k] ? " checked" : "") + '><span>Garder cet argent dès le début du mois<span class="doux">Il est retiré du reste, même pas encore dépensé.</span></span></label><p class="erreur" role="alert"></p><button class="btn">Enregistrer le budget</button>' + (l.length ? "<section>" + "<h2>" + h(nomPeriode(per(decalage))) + "</h2>" + parJour(l).replace(/<button /g, '<button type="button" ') + "</section>" : ""));
   }
   function validerCat() {
     var t = val("m"), m = t ? C.lireMontant(t) : 0; if (m === null) return rate("Écris un montant, par exemple 200.");
     var r = regl(), b = Object.assign({}, r.b); if (m) b[form.id] = m; else delete b[form.id];
-    ecrire("reglages", "g", { s: r.s, b: b }); fermer(); dessiner(); dire(m ? "Budget enregistré." : "Budget retiré.");
+    var res = Object.assign({}, r.res); if (m && feuille.querySelector("[name=res]").checked) res[form.id] = true; else delete res[form.id];
+    ecrire("reglages", "g", { s: r.s, b: b, res: res }); fermer(); dessiner(); dire(m ? "Budget enregistré." : "Budget retiré.");
   }
   function configOk() { var c = window.FIREBASE_CONFIG; return !!(c && c.apiKey && Object.keys(c).every(function (k) { return c[k] !== "COLLE-ICI"; })); }
   function feuilleReglages() {
@@ -307,7 +340,7 @@
     var compte = !local ? '<p class="info">Connecté avec ' + h(user.email) + '</p><button type="button" class="btn second" data-a="sortir" style="margin-top:10px">Se déconnecter</button>'
       : configOk() ? '<p class="info">Connecte-toi pour retrouver tes données sur un autre téléphone. Ce que tu as déjà saisi sera envoyé.</p><button type="button" class="btn" data-a="google" style="margin-top:10px">Se connecter avec Google</button>'
         : '<p class="info">La connexion Google n\'est pas encore branchée. Il reste à remplir <b>firebase-config.js</b>, comme expliqué dans LISEZ-MOI.</p>';
-    ouvrir("Réglages", '<label class="champ"><span>Mon mois commence le</span><select name="s">' + o + '</select></label><p class="doux" style="margin-top:6px">Mets ton jour de paie pour compter d\'un salaire à l\'autre.</p><fieldset><legend class="legende">Sauvegarde</legend>' + compte + '<p class="erreur" role="alert"></p></fieldset><button type="button" class="btn second" data-a="export">Exporter vers Excel (CSV)</button>');
+    ouvrir("Réglages", (derniere() ? '<p class="info">Ton mois va d\'une paie à l\'autre. Prochaine prévue vers le ' + h(court(derniere().p)) + '.<br><button type="button" class="lien" data-a="paie">J\'ai reçu ma paie</button></p>' : '<label class="champ"><span>Mon mois commence le</span><select name="s">' + o + '</select></label><p class="doux" style="margin-top:6px">Ou ajoute ta paie : ton mois ira alors d\'une paie à l\'autre.</p>') + '<fieldset><legend class="legende">Sauvegarde</legend>' + compte + '<p class="erreur" role="alert"></p></fieldset><button type="button" class="btn second" data-a="export">Exporter vers Excel (CSV)</button>');
   }
   function exporter() {
     var l = C.lignes(data, "2000-01-01", C.aujourdhui()), T = { d: "Dépense", r: "Revenu", e: "Épargne" };
@@ -337,7 +370,8 @@
     page: function (e) { page = e.dataset.p; if (page !== "cats" && page !== "mois") decalage = 0; dessiner(); window.scrollTo(0, 0); },
     recule: function () { decalage--; dessiner(); }, avance: function () { decalage++; dessiner(); }, aller: function (e) { decalage = +e.dataset.n; dessiner(); },
     ajout: function (e) { feuilleLigne("ops", null, { t: e.dataset.t || (page === "epargne" ? "e" : "d"), f: e.dataset.f || "" }); },
-    modif: function (e) { feuilleLigne(e.dataset.col, e.dataset.id); },
+    paie: function () { feuillePaie(); },
+    modif: function (e) { var o = data[e.dataset.col][e.dataset.id]; if (o && o.p) return feuillePaie(e.dataset.id); feuilleLigne(e.dataset.col, e.dataset.id); },
     objectif: function (e) { feuilleObjectif(e.dataset.id); }, cat: function (e) { feuilleCat(e.dataset.id); }, reglages: feuilleReglages, fermer: fermer, export: exporter, google: google, sortir: sortir,
     supprimer: function () { supprimer(form.type === "objectif" ? "objs" : form.col, form.id); },
     arreter: function () { var i = form.id, r = data.recs[i]; ecrire("recs", i, Object.assign({}, r, { fin: C.plus(C.aujourdhui(), -1) })); fermer(); dessiner(); dire("Arrêté. Le passé est gardé.", "Annuler", function () { ecrire("recs", i, r); dessiner(); }); },
@@ -348,10 +382,10 @@
     if (e.target === feuille) return fermer();
     var b = e.target.closest("[data-a]"); if (b && A[b.dataset.a]) A[b.dataset.a](b);
   });
-  feuille.addEventListener("submit", function (e) { e.preventDefault(); ({ ligne: validerLigne, objectif: validerObjectif, cat: validerCat, reglages: function () {} })[form.type](); });
+  feuille.addEventListener("submit", function (e) { e.preventDefault(); ({ ligne: validerLigne, paie: validerPaie, objectif: validerObjectif, cat: validerCat, reglages: function () {} })[form.type](); });
   feuille.addEventListener("change", function (e) {
     if (form && form.type === "ligne") montrer();
-    if (e.target.name === "s") { ecrire("reglages", "g", { s: +e.target.value, b: regl().b }); decalage = 0; dessiner(); }
+    if (e.target.name === "s") { ecrire("reglages", "g", { s: +e.target.value, b: regl().b, res: regl().res }); decalage = 0; dessiner(); }
   });
   /* Retour dans l'appli un autre jour : on recalcule. */
   var vu = C.aujourdhui();
